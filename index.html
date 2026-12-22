@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24 — Classroom Duel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f1ea; --ink:#1f2430; --muted:#6b7280; --card:#fffdf8; --line:#e2dccf;
+    --red:#d64545; --blue:#2f6fde; --green:#2e9e6b; --gold:#f2b632; --dark:#232a3b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
+    -webkit-tap-highlight-color:transparent}
+  button,input,select{font:inherit;color:inherit}
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+  .screen{display:none}.screen.on{display:block}
+  h1{font-size:44px;margin:24px 0 4px;letter-spacing:-1px}
+  h1 span{display:inline-block;background:var(--red);color:#fff;border-radius:12px;padding:2px 14px;transform:rotate(-4deg)}
+  h2{margin:0 0 10px;font-size:20px}
+  p.sub{color:var(--muted);margin:0 0 20px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0;
+    box-shadow:0 2px 0 var(--line)}
+  label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+  input[type=text],select{width:100%;padding:13px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:18px}
+  input[type=text]:focus,select:focus{outline:none;border-color:var(--blue)}
+  #codeIn{text-transform:uppercase;letter-spacing:6px;font-weight:700;text-align:center;font-size:26px}
+  .btn{display:inline-block;border:0;border-radius:12px;padding:13px 20px;font-weight:700;font-size:17px;cursor:pointer;
+    background:var(--blue);color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+  .btn.full{width:100%;margin-top:16px}
+  .btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+  .btn.green{background:var(--green)}.btn.red{background:var(--red)}
+  .btn.small{padding:6px 12px;font-size:14px;border-radius:9px}
+  .btn:disabled{opacity:.45;cursor:default}
+  .link{background:none;border:0;color:var(--blue);cursor:pointer;text-decoration:underline;padding:0}
+  .err{color:var(--red);font-weight:600;min-height:22px;margin-top:10px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .chip{display:inline-block;background:var(--dark);color:#fff;border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;letter-spacing:1px}
+  .status{font-size:22px;font-weight:700;margin:6px 0}
+  .dots::after{content:"";animation:dots 1.4s steps(4,end) infinite}
+  @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:6px 8px}
+  td{padding:9px 8px;border-top:1px solid var(--line);font-size:16px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .tag{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+  .tag.wait{background:#fff3cf;color:#8a6100}.tag.play{background:#dff3e8;color:#1c6e48}
+  .me td{font-weight:700}
+  .bigcode{font-size:72px;font-weight:800;letter-spacing:12px;line-height:1;margin:6px 0}
+  .url{font-size:15px;color:var(--muted);word-break:break-all}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .rules li{margin:5px 0}
+  /* game */
+  .score{display:flex;align-items:stretch;gap:10px;margin:12px 0}
+  .side{flex:1;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-width:0}
+  .side.you{border-color:var(--blue)}.side.opp{border-color:var(--red);text-align:right}
+  .side .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pips{font-size:22px;letter-spacing:4px}
+  .you .pips{color:var(--blue)}.opp .pips{color:var(--red)}
+  .vs{align-self:center;font-weight:800;color:var(--muted)}
+  .meta{display:flex;justify-content:space-between;color:var(--muted);font-weight:600;font-size:14px}
+  .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;max-width:380px;margin:18px auto}
+  .tile{aspect-ratio:1.15;border-radius:18px;border:3px solid var(--dark);background:#fff;font-size:52px;font-weight:800;
+    cursor:pointer;box-shadow:0 5px 0 var(--dark);display:flex;align-items:center;justify-content:center;user-select:none}
+  .tile.frac{font-size:34px}
+  .tile.sel{background:var(--gold);transform:translateY(-3px)}
+  .tile.gone{visibility:hidden}
+  .tile.win{background:var(--green);color:#fff}
+  .tile.bad{animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .ops{display:flex;justify-content:center;gap:10px;margin:10px 0}
+  .op{width:64px;height:64px;border-radius:50%;border:3px solid var(--dark);background:var(--dark);color:#fff;font-size:30px;
+    font-weight:800;cursor:pointer}
+  .op.sel{background:var(--gold);color:var(--dark)}
+  .hint{text-align:center;color:var(--muted);min-height:24px;font-weight:600}
+  .banner{text-align:center;border-radius:16px;padding:22px 16px;margin:18px 0;font-size:24px;font-weight:800}
+  .banner small{display:block;font-size:16px;font-weight:600;margin-top:8px;opacity:.9}
+  .banner.win{background:var(--green);color:#fff}.banner.lose{background:var(--red);color:#fff}
+  .banner.void{background:var(--dark);color:#fff}
+  .center{text-align:center}
+  .trophy{font-size:64px;margin:10px 0 0}
+  @media(max-width:480px){h1{font-size:36px}.bigcode{font-size:52px}.tile{font-size:44px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- JOIN -->
+<section id="s-join" class="screen on">
+  <h1>Make <span>24</span></h1>
+  <p class="sub">Use all four numbers with + − × ÷ to make 24. Beat your opponent to it!</p>
+  <div class="panel">
+    <h2>Join your class</h2>
+    <label for="codeIn">Class code</label>
+    <input id="codeIn" type="text" maxlength="4" autocomplete="off" placeholder="ABCD">
+    <label for="nameIn">Your name</label>
+    <input id="nameIn" type="text" maxlength="16" autocomplete="off" placeholder="First name">
+    <button id="joinBtn" class="btn full">Join</button>
+    <div id="joinErr" class="err"></div>
+  </div>
+  <p class="center"><button id="teachBtn" class="link">I'm the teacher — create a classroom</button></p>
+</section>
+
+<!-- TEACHER -->
+<section id="s-teacher" class="screen">
+  <div class="topbar"><span class="chip">TEACHER</span><button class="link" data-leave>Close classroom</button></div>
+  <div class="panel center">
+    <div class="sub" style="margin:0">Students go to</div>
+    <div class="url" id="tUrl"></div>
+    <div class="sub" style="margin:10px 0 0">and enter class code</div>
+    <div class="bigcode" id="tCode"></div>
+  </div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div><div class="status" id="tStatus"></div><div class="sub" style="margin:0" id="tCount"></div></div>
+      <button id="autoBtn" class="btn green">Start pairing</button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <label style="margin:0" for="rangeSel">Numbers</label>
+      <select id="rangeSel" style="width:auto;padding:8px 10px;font-size:15px">
+        <option value="9">1 – 9 (easier)</option>
+        <option value="10">1 – 10</option>
+        <option value="13">1 – 13 (full deck)</option>
+      </select>
+      <label style="margin:0 0 0 10px" for="goalSel">Game is first to</label>
+      <select id="goalSel" style="width:auto;padding:8px 10px;font-size:15px">
+        <option value="1">1 point</option><option value="2">2 points</option>
+        <option value="3" selected>3 points</option><option value="5">5 points</option>
+      </select>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Students</h2>
+    <table><thead><tr><th>Name</th><th>Status</th><th class="num">Wins</th><th class="num">Games</th><th></th></tr></thead>
+    <tbody id="tRoster"></tbody></table>
+    <p class="sub" id="tEmpty" style="margin:12px 0 0">No students yet.</p>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="s-lobby" class="screen">
+  <div class="topbar"><span class="chip">CLASS <span id="lCode"></span></span><button class="link" data-leave>Leave class</button></div>
+  <div class="panel center">
+    <div class="status dots" id="lStatus"></div>
+    <p class="sub" id="lSub" style="margin:0"></p>
+  </div>
+  <div class="panel">
+    <h2>Who's here</h2>
+    <table><thead><tr><th>Name</th><th>Status</th><th class="num">Wins</th><th class="num">Games</th></tr></thead>
+    <tbody id="lRoster"></tbody></table>
+  </div>
+  <div class="panel">
+    <h2>How to play</h2>
+    <ul class="rules">
+      <li>You and your opponent get the same four numbers.</li>
+      <li>Tap a number, tap an operation, then tap another number to combine them.</li>
+      <li>Keep combining until one number is left. If it's <b>24</b>, you win the point!</li>
+      <li>You must use all four numbers. Made a mistake? Tap Undo or Reset.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- GAME -->
+<section id="s-game" class="screen">
+  <div class="score">
+    <div class="side you"><div class="nm" id="gYou"></div><div class="pips" id="gYouPips"></div></div>
+    <div class="vs">VS</div>
+    <div class="side opp"><div class="nm" id="gOpp"></div><div class="pips" id="gOppPips"></div></div>
+  </div>
+  <div class="meta"><span id="gRound"></span><span id="gTimer"></span></div>
+  <div id="gPlay">
+    <div class="tiles" id="tiles"></div>
+    <div class="ops" id="ops">
+      <button class="op" data-op="+">+</button><button class="op" data-op="-">−</button>
+      <button class="op" data-op="*">×</button><button class="op" data-op="/">÷</button>
+    </div>
+    <div class="hint" id="gHint"></div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button id="undoBtn" class="btn ghost">Undo</button>
+      <button id="resetBtn" class="btn ghost">Reset</button>
+      <button id="skipBtn" class="btn ghost">Stuck? Skip</button>
+    </div>
+  </div>
+  <div id="gBanner" class="banner" style="display:none"></div>
+</section>
+
+<!-- RESULT -->
+<section id="s-result" class="screen">
+  <div class="panel center">
+    <div class="trophy" id="rIcon"></div>
+    <h1 id="rTitle" style="margin-top:6px"></h1>
+    <p class="sub" id="rSub"></p>
+    <button id="backBtn" class="btn">Back to lobby</button>
+    <p class="sub" id="rAuto" style="margin:12px 0 0"></p>
+  </div>
+</section>
+
+</div>
+<script>
+"use strict";
+/* ---------- config ---------- */
+const SUPABASE_URL = "https://gorvcvovtxykqzrscayg.supabase.co";
+const SUPABASE_KEY = "sb_publishable_CFzz592giYGX2XLp2rryeg_ohUSmG4o";
+const ROUND_SECONDS = 120;     // hand is thrown out after this long
+const BETWEEN_MS = 4000;       // pause between hands
+const REMATCH_WAIT_MS = 8000;  // wait this long for a new face before re-pairing the same two
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+const show = id => { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0,0); };
+function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+
+/* ---------- math ---------- */
+const gcd = (a,b) => { a=Math.abs(a); b=Math.abs(b); while(b){ [a,b]=[b,a%b]; } return a||1; };
+function frac(n,d){ if(d<0){n=-n;d=-d;} const g=gcd(n,d); return {n:n/g,d:d/g}; }
+function apply(a,op,b){
+  if(op==="+") return frac(a.n*b.d+b.n*a.d, a.d*b.d);
+  if(op==="-") return frac(a.n*b.d-b.n*a.d, a.d*b.d);
+  if(op==="*") return frac(a.n*b.n, a.d*b.d);
+  if(b.n===0) return null;
+  return frac(a.n*b.d, a.d*b.n);
+}
+const fstr = f => f.d===1 ? String(f.n) : f.n+"/"+f.d;
+const SYM = {"+":"+","-":"−","*":"×","/":"÷"};
+// returns a solution string or null
+function solve(items){
+  if(items.length===1) return (items[0].n===24 && items[0].d===1) ? items[0].e : null;
+  for(let i=0;i<items.length;i++) for(let j=0;j<items.length;j++){
+    if(i===j) continue;
+    const rest = items.filter((_,k)=>k!==i&&k!==j);
+    for(const op of "+-*/"){
+      if((op==="+"||op==="*") && i>j) continue;
+      const v = apply(items[i],op,items[j]); if(!v) continue;
+      const s = solve([...rest,{...v,e:"("+items[i].e+" "+SYM[op]+" "+items[j].e+")"}]);
+      if(s) return s;
+    }
+  }
+  return null;
+}
+function solution(nums){ const s = solve(nums.map(n=>({n,d:1,e:String(n)}))); return s ? s.slice(1,-1) : null; }
+function rng(seed){ let a = seed>>>0; return () => { a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+function deal(seed, round, max){
+  const r = rng(seed + round*7919);
+  for(;;){ const h=[0,0,0,0].map(()=>1+Math.floor(r()*max)); if(solution(h)) return h; }
+}
+
+/* ---------- state ---------- */
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let ch = null, me = null, people = {}, match = null, tick = null;
+let auto = false, cfg = {max:9, goal:3};
+const seenLobby = {}, pending = {};       // matchmaker bookkeeping
+const unacked = {};                        // reliable match messages
+
+function save(){ sessionStorage.setItem("g24", JSON.stringify({me, auto, cfg})); }
+function meta(){ return {id:me.id, name:me.name, role:me.role, code:me.code, st:me.st, m:me.m||null, opp:me.opp||null,
+  wins:me.wins, played:me.played, last:me.last||null, auto, max:cfg.max, goal:cfg.goal}; }
+function track(){ save(); if(ch) ch.track(meta()); }
+function bsend(p){ if(ch) ch.send({type:"broadcast", event:"m", payload:p}); }
+function rsend(p){ // to opponent, resent until acknowledged
+  p.mid = rid(8); p.to = match.opp; p.m = match.id; p.from = me.id;
+  unacked[p.mid] = {p, tries:0}; bsend(p);
+}
+
+/* ---------- connect ---------- */
+function connect(){
+  people = {};
+  ch = sb.channel("g24-"+me.code, {config:{presence:{key:me.id}, broadcast:{self:false}}});
+  ch.on("presence",{event:"sync"},()=>{
+    const st = ch.presenceState(); people = {};
+    for(const k in st){ const m = st[k][st[k].length-1]; if(m && m.id) people[m.id] = m; }
+    people[me.id] = meta();
+    render();
+  });
+  ch.on("broadcast",{event:"m"},({payload})=>onMsg(payload));
+  ch.subscribe(s => { if(s==="SUBSCRIBED") track(); });
+  clearInterval(tick); tick = setInterval(heartbeat, 1000);
+  if(me.role==="teacher") showTeacher(); else { me.st="lobby"; me.m=null; me.opp=null; showLobby(); }
+}
+function leave(){
+  clearInterval(tick); if(ch){ sb.removeChannel(ch); ch=null; }
+  me=null; match=null; sessionStorage.removeItem("g24"); show("s-join");
+}
+
+/* ---------- matchmaking (run by the teacher's screen; a student's if no teacher is connected) ---------- */
+const students = () => Object.values(people).filter(p=>p.role==="student").sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+const teacher = () => Object.values(people).filter(p=>p.role==="teacher").sort((a,b)=>a.id.localeCompare(b.id))[0];
+function leaderId(){ const t = teacher(); if(t) return t.id; const s = students().map(p=>p.id).sort(); return s[0]; }
+function pairingOn(){ const t = teacher(); return t ? !!t.auto : true; }
+function matchmake(){
+  const now = Date.now();
+  const lobby = students().filter(p=>p.st==="lobby");
+  for(const id in seenLobby) if(!lobby.some(p=>p.id===id)) delete seenLobby[id];
+  lobby.forEach(p => { if(!seenLobby[p.id]) seenLobby[p.id] = now; });
+  if(leaderId()!==me.id || !pairingOn()) return;
+  const t = teacher() || {max:9, goal:3};
+  const pool = lobby.filter(p => !(pending[p.id] > now) && now-seenLobby[p.id] > 1500);
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  while(pool.length>=2){
+    const a = pool.shift();
+    let k = pool.findIndex(b => b.id!==a.last && a.id!==b.last);
+    if(k<0 && pool.every(b => now-seenLobby[b.id] > REMATCH_WAIT_MS) && now-seenLobby[a.id] > REMATCH_WAIT_MS) k = 0;
+    if(k<0) continue;
+    const b = pool.splice(k,1)[0];
+    pending[a.id] = pending[b.id] = now+6000;
+    const p = {t:"pair", m:rid(10), a:a.id, b:b.id, an:a.name, bn:b.name, seed:Math.floor(Math.random()*1e9), max:t.max||9, goal:t.goal||3};
+    bsend(p); onMsg(p);
+  }
+}
+
+/* ---------- messages ---------- */
+function onMsg(p){
+  if(!me) return;
+  if(p.t==="kick" && p.id===me.id){ leave(); $("joinErr").textContent="Your teacher removed you from the class."; return; }
+  if(p.t==="pair"){
+    if(me.role==="student" && me.st==="lobby" && (p.a===me.id||p.b===me.id)) startMatch(p);
+    return;
+  }
+  if(p.to!==me.id) return;
+  if(p.t==="ack"){ delete unacked[p.mid]; return; }
+  bsend({t:"ack", mid:p.mid, to:p.from});
+  if(!match || p.m!==match.id) return;
+  if(p.t==="claim"){ (match.claims[p.r] ||= {})[p.from] = p.ms; if(p.r===match.round) endRound(); else renderScore(); }
+  if(p.t==="skip"){ (match.skips[p.r] ||= {})[p.from] = true; if(p.r===match.round && match.phase==="play") checkSkip(); }
+  if(p.t==="void"){ match.voids[p.r] = true; if(p.r===match.round) endRound(); }
+}
+
+/* ---------- match ---------- */
+function startMatch(p){
+  const iAmA = p.a===me.id;
+  match = {id:p.m, opp:iAmA?p.b:p.a, oppName:iAmA?p.bn:p.an, seed:p.seed, max:p.max, goal:p.goal,
+           round:0, claims:{}, skips:{}, voids:{}, phase:"play", missing:0};
+  me.st="playing"; me.m=match.id; me.opp=match.opp; track();
+  $("gYou").textContent = me.name+" (you)"; $("gOpp").textContent = match.oppName;
+  show("s-game"); startRound();
+}
+function roundWinner(r){
+  const c = match.claims[r]; if(!c) return null;
+  return Object.keys(c).sort((x,y)=>c[x]-c[y] || x.localeCompare(y))[0];
+}
+function scores(){
+  let mine=0, theirs=0;
+  for(const r in match.claims){ const w = roundWinner(r); if(w===me.id) mine++; else if(w) theirs++; }
+  return {mine, theirs};
+}
+function renderScore(){
+  const s = scores(), pip = n => "●".repeat(Math.min(n,match.goal))+"○".repeat(Math.max(0,match.goal-n));
+  $("gYouPips").textContent = pip(s.mine); $("gOppPips").textContent = pip(s.theirs);
+  $("gRound").textContent = "Hand "+(match.round+1)+" · first to "+match.goal;
+}
+let hand=[], tiles=[], hist=[], sel=-1, op=null;
+function startRound(){
+  if(!match) return;
+  match.phase="play"; match.t0=Date.now();
+  hand = deal(match.seed, match.round, match.max);
+  resetTiles(); renderScore();
+  $("gBanner").style.display="none"; $("gPlay").style.display="";
+  $("skipBtn").disabled=false; $("skipBtn").textContent="Stuck? Skip";
+  if(match.claims[match.round] || match.voids[match.round]) endRound();
+}
+function resetTiles(){ tiles = hand.map(n=>({n,d:1})); hist=[]; sel=-1; op=null; $("gHint").textContent=""; drawTiles(); }
+function drawTiles(flag){
+  const box = $("tiles"); box.textContent="";
+  tiles.forEach((t,i)=>{
+    const b = el("button","tile"+(t?"":" gone")+(i===sel?" sel":"")+(t&&t.d!==1?" frac":""), t?fstr(t).replace("-","−"):"");
+    if(flag && i===sel) b.classList.add(flag);
+    b.onclick = ()=>tapTile(i); box.appendChild(b);
+  });
+  document.querySelectorAll(".op").forEach(o=>o.classList.toggle("sel", o.dataset.op===op));
+  $("undoBtn").disabled = !hist.length; $("resetBtn").disabled = !hist.length;
+}
+function tapTile(i){
+  if(!match || match.phase!=="play" || !tiles[i]) return;
+  $("gHint").textContent="";
+  if(sel<0 || !op){ sel = (sel===i)?-1:i; op = sel<0?null:op; return drawTiles(); }
+  if(i===sel) { sel=-1; op=null; return drawTiles(); }
+  const v = apply(tiles[sel], op, tiles[i]);
+  if(!v){ $("gHint").textContent="You can't divide by zero."; return; }
+  hist.push(tiles.map(t=>t&&{...t}));
+  tiles[sel]=null; tiles[i]=v; sel=i; op=null;
+  const left = tiles.filter(Boolean);
+  if(left.length===1){
+    if(v.n===24 && v.d===1){ drawTiles("win"); return iSolved(); }
+    drawTiles("bad"); $("gHint").textContent="That makes "+fstr(v)+", not 24. Undo or Reset and try again."; return;
+  }
+  drawTiles();
+}
+function iSolved(){
+  const ms = Date.now()-match.t0, r = match.round;
+  (match.claims[r] ||= {})[me.id] = ms;
+  rsend({t:"claim", r, ms});
+  setTimeout(endRound, 500);
+}
+function checkSkip(){
+  const s = match.skips[match.round]||{};
+  if(s[me.id] && s[match.opp]){ match.voids[match.round]=true; endRound(); }
+  else if(s[match.opp]) $("gHint").textContent = match.oppName+" wants to skip this hand.";
+}
+function endRound(){
+  if(!match || match.phase==="over") return;
+  const r = match.round, w = roundWinner(r), b = $("gBanner"), sol = solution(hand);
+  b.textContent="";
+  if(w===me.id){ b.className="banner win"; b.append("You made 24! +1 point"); }
+  else if(w){ b.className="banner lose"; b.append(match.oppName+" got it first"); b.appendChild(el("small",null,"One way: "+sol+" = 24")); }
+  else { b.className="banner void"; b.append("Hand skipped — no point"); b.appendChild(el("small",null,"One way: "+sol+" = 24")); }
+  b.style.display=""; $("gPlay").style.display = (w===me.id) ? "" : "none";
+  renderScore();
+  if(match.phase==="between") return;       // already counting down; banner just refreshed
+  match.phase="between";
+  setTimeout(()=>{
+    if(!match || match.round!==r) return;
+    const s = scores();
+    if(s.mine>=match.goal || s.theirs>=match.goal) return finish(s.mine>s.theirs ? "win" : "lose");
+    match.round++; startRound();
+  }, BETWEEN_MS);
+}
+let autoBack = null;
+function finish(how){
+  const s = match ? scores() : {mine:0,theirs:0}, name = match ? match.oppName : "";
+  if(match){ match.phase="over"; me.last = match.opp; }
+  if(how!=="left") me.played++;
+  if(how==="win") me.wins++;
+  $("rIcon").textContent = how==="win" ? "🏆" : how==="lose" ? "🤝" : "👋";
+  $("rTitle").textContent = how==="win" ? "You win!" : how==="lose" ? "Good game!" : "Opponent left";
+  $("rSub").textContent = how==="left" ? "Your opponent disconnected. Let's find you someone new."
+    : "You "+s.mine+" — "+s.theirs+" "+name;
+  show("s-result");
+  let n = 8; clearInterval(autoBack);
+  const step = ()=>{ $("rAuto").textContent = "Returning to the lobby in "+n+"…"; if(n--<=0) toLobby(); };
+  step(); autoBack = setInterval(step, 1000);
+  save();
+}
+function toLobby(){
+  clearInterval(autoBack); match=null; for(const k in unacked) delete unacked[k];
+  me.st="lobby"; me.m=null; me.opp=null; track(); showLobby();
+}
+
+/* ---------- once a second ---------- */
+function heartbeat(){
+  if(!me) return;
+  matchmake();
+  for(const k in unacked){ const u = unacked[k]; if(++u.tries>8) delete unacked[k]; else bsend(u.p); }
+  if(match && match.phase!=="over"){
+    const o = people[match.opp];
+    match.missing = (o && (o.m===match.id)) ? 0 : match.missing+1;
+    // opponent finished the match and went back to the lobby while we missed the last message, or vanished
+    if(match.missing>=8) return finish("left");
+    if(match.phase==="play"){
+      const left = ROUND_SECONDS - Math.floor((Date.now()-match.t0)/1000);
+      $("gTimer").textContent = "⏱ "+Math.max(0,Math.floor(left/60))+":"+String(Math.max(0,left%60)).padStart(2,"0");
+      if(left<=0){ match.voids[match.round]=true; rsend({t:"void", r:match.round}); endRound(); }
+    } else $("gTimer").textContent="";
+  }
+}
+
+/* ---------- screens ---------- */
+function statusCell(p){
+  const td = el("td");
+  if(p.st==="playing"){ const o = people[p.opp]; td.appendChild(el("span","tag play","Playing"+(o?" "+o.name:""))); }
+  else td.appendChild(el("span","tag wait","In lobby"));
+  return td;
+}
+function render(){
+  if(!me) return;
+  const list = students();
+  if(me.role==="teacher"){
+    const tb = $("tRoster"); tb.textContent="";
+    list.forEach(p=>{
+      const tr = el("tr"); tr.appendChild(el("td",null,p.name)); tr.appendChild(statusCell(p));
+      tr.appendChild(el("td","num",p.wins)); tr.appendChild(el("td","num",p.played));
+      const td = el("td","num"), x = el("button","btn ghost small","Remove");
+      x.onclick = ()=>{ if(confirm("Remove "+p.name+" from the class?")) bsend({t:"kick", id:p.id}); };
+      td.appendChild(x); tr.appendChild(td); tb.appendChild(tr);
+    });
+    $("tEmpty").style.display = list.length ? "none" : "";
+    const playing = list.filter(p=>p.st==="playing").length;
+    $("tCount").textContent = list.length+" student"+(list.length===1?"":"s")+" · "+(playing/2|0)+" game"+(playing===2?"":"s")+" in progress · "+(list.length-playing)+" in lobby";
+    $("tStatus").textContent = auto ? "Pairing is ON" : "Pairing is paused";
+    $("autoBtn").textContent = auto ? "Pause pairing" : "Start pairing";
+    $("autoBtn").className = "btn "+(auto?"red":"green");
+  } else {
+    const tb = $("lRoster"); tb.textContent="";
+    list.forEach(p=>{
+      const tr = el("tr", p.id===me.id?"me":null); tr.appendChild(el("td",null,p.name+(p.id===me.id?" (you)":""))); tr.appendChild(statusCell(p));
+      tr.appendChild(el("td","num",p.wins)); tr.appendChild(el("td","num",p.played)); tb.appendChild(tr);
+    });
+    const waiting = list.filter(p=>p.st==="lobby").length;
+    if(!pairingOn()){ $("lStatus").textContent="Waiting for your teacher to start"; $("lSub").textContent="You're in! Hang tight."; }
+    else if(waiting<2){ $("lStatus").textContent="Waiting for an opponent"; $("lSub").textContent="You'll be paired as soon as someone else is free."; }
+    else { $("lStatus").textContent="Finding your opponent"; $("lSub").textContent="Get ready!"; }
+  }
+}
+function showLobby(){ $("lCode").textContent = me.code; show("s-lobby"); render(); }
+function showTeacher(){
+  $("tCode").textContent = me.code; $("tUrl").textContent = location.origin+location.pathname;
+  $("rangeSel").value = cfg.max; $("goalSel").value = cfg.goal; show("s-teacher"); render();
+}
+
+/* ---------- wiring ---------- */
+$("joinBtn").onclick = ()=>{
+  const code = $("codeIn").value.trim().toUpperCase(), name = $("nameIn").value.trim().replace(/\s+/g," ");
+  if(!/^[A-Z]{4}$/.test(code)) return $("joinErr").textContent="Enter the 4-letter class code from your teacher.";
+  if(!name) return $("joinErr").textContent="Enter your name.";
+  $("joinErr").textContent="";
+  me = {id:rid(12), name, role:"student", code, st:"lobby", wins:0, played:0};
+  connect();
+};
+$("nameIn").onkeydown = e=>{ if(e.key==="Enter") $("joinBtn").click(); };
+$("teachBtn").onclick = ()=>{
+  const L="ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), b=>L[b%L.length]).join("");
+  me = {id:rid(12), name:"Teacher", role:"teacher", code, st:"teacher", wins:0, played:0};
+  auto=false; connect();
+};
+document.querySelectorAll("[data-leave]").forEach(b=>b.onclick=()=>{
+  if(confirm(me.role==="teacher" ? "Close this classroom?" : "Leave the class?")) leave();
+});
+$("autoBtn").onclick = ()=>{ auto=!auto; track(); render(); };
+$("rangeSel").onchange = e=>{ cfg.max=+e.target.value; track(); };
+$("goalSel").onchange = e=>{ cfg.goal=+e.target.value; track(); };
+document.querySelectorAll(".op").forEach(o=>o.onclick=()=>{
+  if(!match || match.phase!=="play") return;
+  if(sel<0){ $("gHint").textContent="Tap a number first."; return; }
+  op = (op===o.dataset.op)?null:o.dataset.op; $("gHint").textContent=""; drawTiles();
+});
+$("undoBtn").onclick = ()=>{ if(hist.length && match.phase==="play"){ tiles=hist.pop(); sel=-1; op=null; $("gHint").textContent=""; drawTiles(); } };
+$("resetBtn").onclick = ()=>{ if(match.phase==="play") resetTiles(); };
+$("skipBtn").onclick = ()=>{
+  if(!match || match.phase!=="play") return;
+  (match.skips[match.round] ||= {})[me.id]=true; rsend({t:"skip", r:match.round});
+  $("skipBtn").disabled=true; $("skipBtn").textContent="Waiting for opponent to agree…"; checkSkip();
+};
+$("backBtn").onclick = toLobby;
+
+// start: prefill code from ?class=ABCD, or resume after a refresh
+const q = new URLSearchParams(location.search).get("class"); if(q) $("codeIn").value = q.toUpperCase().slice(0,4);
+try{
+  const s = JSON.parse(sessionStorage.getItem("g24")||"null");
+  if(s && s.me){ me=s.me; auto=!!s.auto; cfg=s.cfg||cfg; connect(); }
+}catch(e){}
+</script>
+</body>
+</html>
